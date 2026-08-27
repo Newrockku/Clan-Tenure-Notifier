@@ -109,21 +109,3 @@ instead of a flood.
 
 Tenure is counted in whole days from the join date to today in **UTC**, since join dates are
 server-side and using local time would cause off-by-one errors.
-
-## Misconfiguration warnings
-
-A silently mis-parsed ladder would produce confident but wrong promotion advice, so the panel
-warns about: threshold names missing from the eligible list, rank names that match no real title
-in your clan (catches typos), ranks that need no more time than the rank below them, duplicates,
-and unparseable lines.
-
-## Using the panel
-
-Open the **Clan Tenure Ranks** panel from the sidebar. It defaults to showing only members due a
-promotion; the **Show** dropdown switches to over-ranked, all tracked, or everyone. **Copy CSV**
-puts the rows currently listed on the clipboard for pasting into Discord or a sheet.
-
----
-
-Building the plugin from source, the roadmap, and Plugin Hub submission notes live in
-[CONTRIBUTING.md](CONTRIBUTING.md).
