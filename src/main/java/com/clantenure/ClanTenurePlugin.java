@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -39,7 +38,6 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.Notifier;
-import net.runelite.client.RuneLite;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -55,6 +53,7 @@ import net.runelite.client.util.Text;
 @Slf4j
 @PluginDescriptor(
 	name = "Clan Tenure Ranks",
+	internalName = "clan-tenure-ranks",
 	description = "Shows which clan members are due a rank promotion based on how long they have been in the clan",
 	tags = {"clan", "rank", "tenure", "promotion", "members", "roster", "export", "activity", "history"}
 )
@@ -129,7 +128,7 @@ public class ClanTenurePlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		files = new RecordFiles(new File(RuneLite.RUNELITE_DIR, "clan-tenure-ranks"), gson);
+		files = new RecordFiles(this::getPluginDirectory, gson);
 		panel = new ClanTenurePanel(new ClanTenurePanel.Actions()
 		{
 			@Override

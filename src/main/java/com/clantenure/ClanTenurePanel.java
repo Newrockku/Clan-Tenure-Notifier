@@ -8,10 +8,7 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -25,7 +22,6 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -35,6 +31,7 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.materialtabs.MaterialTab;
 import net.runelite.client.ui.components.materialtabs.MaterialTabGroup;
+import net.runelite.client.util.Filepath;
 
 /**
  * Side panel with three tabs: members against the ladder, what has changed in the clan, and export.
@@ -574,22 +571,26 @@ class ClanTenurePanel extends PluginPanel
 			return;
 		}
 		final String clan = view.getSnapshot().getClanName().replaceAll("[^A-Za-z0-9]+", "-");
-		final JFileChooser chooser = new JFileChooser();
-		chooser.setSelectedFile(new File(clan + "-" + view.getToday() + "." + format().getExtension()));
-		if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION)
+		final List<Filepath> chosen = new Filepath.Chooser()
+			.setIsSave()
+			.setAcceptsFiles()
+			.setDefaultExtension(format().getExtension())
+			.setFileName(clan + "-" + view.getToday() + "." + format().getExtension())
+			.showDialog(this);
+		if (chosen == null || chosen.isEmpty())
 		{
 			return;
 		}
-		final File file = chooser.getSelectedFile();
-		if (file.exists() && JOptionPane.showConfirmDialog(this, file.getName() + " already exists. Replace it?",
+		final Filepath file = chosen.get(0);
+		if (file.exists() && JOptionPane.showConfirmDialog(this, file.getFileName() + " already exists. Replace it?",
 			"Save roster", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
 		{
 			return;
 		}
 		try
 		{
-			Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
-			setExportStatus("Saved " + file.getName() + ".");
+			file.write(text);
+			setExportStatus("Saved " + file.getFileName() + ".");
 		}
 		catch (IOException e)
 		{

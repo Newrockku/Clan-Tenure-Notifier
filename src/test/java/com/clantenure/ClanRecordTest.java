@@ -14,6 +14,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import net.runelite.client.util.Filepath;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -33,6 +34,11 @@ public class ClanRecordTest
 	public void setUp()
 	{
 		record = new ClanRecord("My Clan");
+	}
+
+	private RecordFiles files()
+	{
+		return new RecordFiles(() -> Filepath.Unchecked.getRooted(folder.getRoot().toPath()), new Gson());
 	}
 
 	private static RosterEntry entry(String name, String rank)
@@ -137,7 +143,7 @@ public class ClanRecordTest
 	@Test
 	public void recordSurvivesBeingSavedAndLoaded() throws Exception
 	{
-		final RecordFiles files = new RecordFiles(folder.getRoot(), new Gson());
+		final RecordFiles files = files();
 		record.update(Collections.singletonList(entry("Zezima", "Jade")), DAY);
 		record.update(Collections.singletonList(entry("Zezima", "Ruby")), 2 * DAY);
 		record.markSpoke("Zezima", 2 * DAY);
@@ -159,7 +165,7 @@ public class ClanRecordTest
 	@Test
 	public void twoClientsSavingTheSameClanKeepEachOthersActivity() throws Exception
 	{
-		final RecordFiles files = new RecordFiles(folder.getRoot(), new Gson());
+		final RecordFiles files = files();
 		record.update(Arrays.asList(entry("Zezima", "Jade"), entry("Woox", "Ruby")), DAY);
 		final ClanRecord second = record.copy();
 
@@ -180,8 +186,8 @@ public class ClanRecordTest
 	@Test
 	public void damagedFileIsMovedAsideNotOverwritten() throws Exception
 	{
-		final RecordFiles files = new RecordFiles(folder.getRoot(), new Gson());
-		final File file = files.fileFor("My Clan");
+		final RecordFiles files = files();
+		final File file = new File(folder.getRoot(), RecordFiles.fileName("My Clan"));
 
 		for (String broken : new String[]{"{\"clanName\":\"My Cl", "", "{}", "[]"})
 		{
@@ -194,11 +200,34 @@ public class ClanRecordTest
 	}
 
 	@Test
+	public void nothingIsLoadedBeforeTheDirectoryExists() throws Exception
+	{
+		final Filepath missing = Filepath.Unchecked.getRooted(folder.getRoot().toPath().resolve("new"));
+		final RecordFiles files = new RecordFiles(() -> missing, new Gson());
+
+		assertNull(files.loadLatest());
+		assertNull(files.load("My Clan"));
+
+		files.save(record);
+		assertEquals("My Clan", files.loadLatest().clanName);
+	}
+
+	@Test
+	public void latestIsTheMostRecentlySavedClan() throws Exception
+	{
+		final RecordFiles files = files();
+		files.save(new ClanRecord("Older"));
+		files.save(new ClanRecord("Newer"));
+		assertTrue(new File(folder.getRoot(), RecordFiles.fileName("Older")).setLastModified(DAY));
+		assertTrue(new File(folder.getRoot(), RecordFiles.fileName("Newer")).setLastModified(2 * DAY));
+
+		assertEquals("Newer", files.loadLatest().clanName);
+	}
+
+	@Test
 	public void clansWithSimilarNamesGetTheirOwnFiles()
 	{
-		final RecordFiles files = new RecordFiles(folder.getRoot(), new Gson());
-
-		assertNotEquals(files.fileFor("My-Clan"), files.fileFor("My Clan"));
-		assertEquals(files.fileFor("my clan"), files.fileFor("My\u00A0Clan"));
+		assertNotEquals(RecordFiles.fileName("My-Clan"), RecordFiles.fileName("My Clan"));
+		assertEquals(RecordFiles.fileName("my clan"), RecordFiles.fileName("My\u00A0Clan"));
 	}
 }
