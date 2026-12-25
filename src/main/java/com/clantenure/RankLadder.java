@@ -179,6 +179,21 @@ public final class RankLadder
 		return 0;
 	}
 
+	/**
+	 * The rank the given tenure is counting towards, or empty at the top of the ladder.
+	 */
+	public OptionalInt nextIndex(long tenureDays)
+	{
+		for (int i = earnedIndex(tenureDays) + 1; i < names.size(); i++)
+		{
+			if (thresholds[i] > tenureDays)
+			{
+				return OptionalInt.of(i);
+			}
+		}
+		return OptionalInt.empty();
+	}
+
 	public OptionalInt indexOf(String rankName)
 	{
 		if (rankName == null)

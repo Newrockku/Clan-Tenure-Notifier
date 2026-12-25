@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -36,9 +37,10 @@ public class ClanTenureService
 	private Client client;
 
 	/**
-	 * Builds a snapshot of the whole clan. Must be called on the client thread.
+	 * Builds a snapshot of the whole clan, falling back to the saved roster while logged out. Must be
+	 * called on the client thread.
 	 */
-	public ClanSnapshot snapshot(RankLadder ladder, MemberRules rules)
+	public ClanSnapshot snapshot(RankLadder ladder, MemberRules rules, @Nullable ClanRecord saved)
 	{
 		final List<String> warnings = new ArrayList<>(ladder.getWarnings());
 		warnings.addAll(rules.getWarnings());
@@ -54,39 +56,66 @@ public class ClanTenureService
 		final ClanSettings settings = client.getClanSettings();
 		if (settings == null)
 		{
+			if (!loggedIn && saved != null && !saved.members.isEmpty())
+			{
+				final List<RosterEntry> roster = saved.members.values().stream()
+					.map(SavedMember::toRosterEntry)
+					.collect(Collectors.toList());
+				return evaluateRoster(ClanSnapshot.State.OFFLINE, saved.clanName, roster, ladder, rules, warnings);
+			}
 			return ClanSnapshot.empty(loggedIn ? ClanSnapshot.State.NO_CLAN : ClanSnapshot.State.LOGGED_OUT, warnings);
 		}
 
 		warnings.addAll(validateAgainstClanTitles(ladder, settings));
 
-		final LocalDate today = LocalDate.now(ZoneOffset.UTC);
+		return evaluateRoster(ClanSnapshot.State.OK, settings.getName(), readRoster(settings), ladder, rules, warnings);
+	}
+
+	/**
+	 * Copies the roster out of the client. Must be called on the client thread.
+	 */
+	static List<RosterEntry> readRoster(ClanSettings settings)
+	{
+		final List<RosterEntry> roster = new ArrayList<>();
 		final List<ClanMember> clanMembers = settings.getMembers();
+		if (clanMembers == null)
+		{
+			return roster;
+		}
+		for (ClanMember member : clanMembers)
+		{
+			if (member != null && member.getName() != null)
+			{
+				// The client uses non-breaking spaces, which would follow the name into exports.
+				roster.add(new RosterEntry(member.getName().replace('\u00A0', ' '), member.getJoinDate(),
+					titleOf(settings, member)));
+			}
+		}
+		return roster;
+	}
+
+	private static ClanSnapshot evaluateRoster(ClanSnapshot.State state, String clanName, List<RosterEntry> roster,
+		RankLadder ladder, MemberRules rules, List<String> warnings)
+	{
+		final LocalDate today = LocalDate.now(ZoneOffset.UTC);
 		final List<MemberTenure> rows = new ArrayList<>();
 		final Set<String> rosterNames = new HashSet<>();
 
-		if (clanMembers != null)
+		for (RosterEntry entry : roster)
 		{
-			for (ClanMember member : clanMembers)
+			final String name = entry.getName();
+			rosterNames.add(ConfigText.normalize(name));
+
+			if (rules.isIgnored(name))
 			{
-				if (member == null || member.getName() == null)
-				{
-					continue;
-				}
-
-				final String name = member.getName();
-				rosterNames.add(ConfigText.normalize(name));
-
-				if (rules.isIgnored(name))
-				{
-					rows.add(new MemberTenure(name, member.getJoinDate(), 0, titleOf(settings, member), null,
-						TenureStatus.IGNORED, false));
-					continue;
-				}
-
-				final LocalDate override = rules.joinDateFor(name);
-				final LocalDate joinDate = override != null ? override : member.getJoinDate();
-				rows.add(evaluate(name, joinDate, titleOf(settings, member), ladder, today, override != null));
+				rows.add(new MemberTenure(name, entry.getJoinDate(), 0, entry.getRank(), null,
+					TenureStatus.IGNORED, false, null, 0));
+				continue;
 			}
+
+			final LocalDate override = rules.joinDateFor(name);
+			final LocalDate joinDate = override != null ? override : entry.getJoinDate();
+			rows.add(evaluate(name, joinDate, entry.getRank(), ladder, today, override != null));
 		}
 
 		warnings.addAll(validateAgainstRoster(rules, rosterNames));
@@ -98,10 +127,10 @@ public class ClanTenureService
 		if (!rows.isEmpty() && !anyJoinDate)
 		{
 			log.debug("Clan tenure: roster of {} loaded but no member has a join date", rows.size());
-			return new ClanSnapshot(ClanSnapshot.State.NO_JOIN_DATES, settings.getName(), rows, warnings);
+			return new ClanSnapshot(ClanSnapshot.State.NO_JOIN_DATES, clanName, rows, warnings);
 		}
 
-		final ClanSnapshot snapshot = new ClanSnapshot(ClanSnapshot.State.OK, settings.getName(), rows, warnings);
+		final ClanSnapshot snapshot = new ClanSnapshot(state, clanName, rows, warnings);
 		logSnapshot(snapshot);
 		return snapshot;
 	}
@@ -210,12 +239,12 @@ public class ClanTenureService
 		if (!currentIndex.isPresent())
 		{
 			return new MemberTenure(name, joinDate, tenureDays(joinDate, today), currentRank, null,
-				TenureStatus.NOT_TRACKED, joinDateOverridden);
+				TenureStatus.NOT_TRACKED, joinDateOverridden, null, 0);
 		}
 
 		if (joinDate == null)
 		{
-			return new MemberTenure(name, null, 0, currentRank, null, TenureStatus.UNKNOWN, false);
+			return new MemberTenure(name, null, 0, currentRank, null, TenureStatus.UNKNOWN, false, null, 0);
 		}
 
 		final long days = tenureDays(joinDate, today);
@@ -235,8 +264,11 @@ public class ClanTenureService
 			status = TenureStatus.CORRECT;
 		}
 
+		final OptionalInt next = ladder.nextIndex(days);
 		return new MemberTenure(name, joinDate, days, currentRank, ladder.nameAt(earnedIndex), status,
-			joinDateOverridden);
+			joinDateOverridden,
+			next.isPresent() ? ladder.nameAt(next.getAsInt()) : null,
+			next.isPresent() ? ladder.thresholdAt(next.getAsInt()) - days : 0);
 	}
 
 	private static long tenureDays(@Nullable LocalDate joinDate, LocalDate today)

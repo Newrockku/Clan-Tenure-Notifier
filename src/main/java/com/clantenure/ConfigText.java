@@ -3,6 +3,7 @@ package com.clantenure;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -18,6 +19,9 @@ final class ConfigText
 	 * name typed into config would never match the same name coming from the game.
 	 */
 	private static final Pattern WHITESPACE = Pattern.compile("[\\s\\u00A0]+");
+
+	/** A run of text between separators, without the spaces around it. */
+	private static final Pattern NAME = Pattern.compile("[^\\s\\u00A0,;=:]+(?:[ \\t\\u00A0]+[^\\s\\u00A0,;=:]+)*");
 
 	private ConfigText()
 	{
@@ -51,6 +55,23 @@ final class ConfigText
 	static String normalize(String value)
 	{
 		return WHITESPACE.matcher(value.trim()).replaceAll(" ").trim().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * Swaps one player's name for another in a config field, leaving everything else as typed.
+	 * Handles both plain names and either side of "name=date".
+	 */
+	static String replaceName(String config, String oldName, String newName)
+	{
+		final String oldKey = normalize(oldName);
+		final StringBuffer result = new StringBuffer();
+		final Matcher matcher = NAME.matcher(config);
+		while (matcher.find())
+		{
+			final boolean match = normalize(matcher.group()).equals(oldKey);
+			matcher.appendReplacement(result, Matcher.quoteReplacement(match ? newName : matcher.group()));
+		}
+		return matcher.appendTail(result).toString();
 	}
 
 	/**

@@ -10,6 +10,48 @@ you configure.
 **It is read-only.** RuneLite has no API to change ranks, and automating that would breach Jagex's
 third-party client rules. The plugin tells you who to promote; you promote them yourself.
 
+## The panel
+
+**Members** compares everyone against the ladder. The **Show** dropdown picks the view:
+
+| View | Shows |
+|---|---|
+| **Due promotion** | Who to promote now. Members move to "Done" as you promote them in-game. |
+| **Due soon** | Who earns their next rank in the next 14 days (adjustable). |
+| **Over-ranked** | Who holds a higher rank than their tenure earns. |
+| **Quiet** | Who you have not seen online for 60 days (adjustable). |
+| **Anniversaries** | Whose yearly clan anniversary is coming up. |
+| **All tracked / Ignored / Everyone** | The rest of the roster. |
+
+Once you have promoted someone, **Copy announcement** copies a Discord message naming everyone
+promoted in the last 12 hours, grouped by rank.
+
+**History** lists joins, leaves, name changes and rank changes as they are noticed, including any
+made while you were offline. Name changes are worked out from a matching join date and rank, so
+they are marked "probably". If a renamed member has an exception set, **Move exceptions** points it
+at their new name.
+
+**Export** copies or saves any view as CSV for a spreadsheet, a Discord message grouped by rank, or
+JSON for bots and other tools.
+
+While you are logged out, the panel shows the roster as it was last saved.
+
+### What "seen" means
+
+The game does not say when a member last played. The plugin notes who is in the clan channel while
+**you** are logged in, so someone who only plays while you are offline will look quiet. The Quiet
+view says how many days you were around to see anyone.
+
+### In-game colours
+
+Names in **Clan Settings > Members** are coloured by status: due, due soon or over-ranked. Turn this
+off or change the colours under **In-game member list** in the config.
+
+### Your data
+
+The saved roster, history and activity stay on your computer, in `.runelite/clan-tenure-ranks`.
+Nothing is sent anywhere. Delete that folder to start again.
+
 ## Configuring the ladder
 
 Two settings, under **Clan Tenure Ranks** in the RuneLite config panel. Both accept commas or new
@@ -90,9 +132,9 @@ notification (tray popup, sound, etc. — however your RuneLite-wide notificatio
 up) whenever a member newly qualifies for a promotion. It's on by default; turn it off there if you
 don't want it.
 
-It only fires for members who *became* due since the last refresh, not everyone who happens to be
-due — so opening the client for the first time with 20 people already overdue produces silence,
-not 20 popups. A handful of new promotions in one refresh get named individually; a larger batch
+It only fires for members who *became* due since the plugin last looked, including while RuneLite was
+closed, not everyone who happens to be due — so installing it with 20 people already overdue produces
+silence, not 20 popups. A handful of new promotions in one refresh get named individually; a larger batch
 (for example after editing thresholds) collapses into a single "check the panel" notification
 instead of a flood.
 

@@ -102,6 +102,16 @@ public class PromotionWatcherTest
 	}
 
 	@Test
+	public void rosterWithoutRankTitlesYetDoesNotCountAsNobodyBeingDue()
+	{
+		watcher.update(snapshot("My Clan",
+			ClanTenureService.evaluate("Zezima", TODAY.minusDays(1204), null, LADDER, TODAY)));
+
+		assertTrue("the backlog should seed silently once titles load",
+			watcher.update(snapshot("My Clan", due("Zezima"))).isEmpty());
+	}
+
+	@Test
 	public void nameMatchingIgnoresCaseSoAConfigTypoDoesNotDoubleReport()
 	{
 		watcher.update(snapshot("My Clan", correct("Zezima")));

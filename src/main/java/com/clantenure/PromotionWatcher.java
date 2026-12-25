@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 /**
  * Tracks which members were due a promotion on the last successful refresh, so the plugin can
  * notify only about members who newly cross a threshold - not the whole roster every time the
- * panel refreshes.
+ * panel refreshes. The baseline is saved with the clan's record, so this holds across restarts.
  */
 class PromotionWatcher
 {
@@ -29,7 +29,9 @@ class PromotionWatcher
 	 */
 	List<MemberTenure> update(ClanSnapshot snapshot)
 	{
-		if (snapshot.getState() != ClanSnapshot.State.OK)
+		// Rank titles can load after the names. Until they do nobody is tracked, and taking that as
+		// "nobody is due" would report the whole backlog a moment later.
+		if (snapshot.getState() != ClanSnapshot.State.OK || snapshot.trackedCount() == 0)
 		{
 			return Collections.emptyList();
 		}
@@ -50,6 +52,23 @@ class PromotionWatcher
 			.collect(Collectors.toCollection(HashSet::new));
 
 		return newlyDue;
+	}
+
+	/**
+	 * Starts from who was already due when the client last closed, so members who became due in the
+	 * meantime are reported on the next refresh.
+	 */
+	void seed(String clanName, Set<String> due)
+	{
+		this.clanName = clanName;
+		seeded = true;
+		lastDue = new HashSet<>(due);
+	}
+
+	/** Normalised names of everyone due as of the last successful refresh. */
+	Set<String> getLastDue()
+	{
+		return new HashSet<>(lastDue);
 	}
 
 	/**

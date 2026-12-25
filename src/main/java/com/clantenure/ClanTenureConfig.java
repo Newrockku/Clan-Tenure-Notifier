@@ -1,14 +1,18 @@
 package com.clantenure;
 
+import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
 
 @ConfigGroup(ClanTenureConfig.GROUP)
 public interface ClanTenureConfig extends Config
 {
 	String GROUP = "clantenureranks";
+	String KEY_JOIN_DATES = "joinDateOverrides";
+	String KEY_IGNORED = "ignoredMembers";
 
 	String DEFAULT_ELIGIBLE_RANKS = "Jade, Red Topaz, Sapphire, Emerald, Ruby, Diamond, Dragonstone, Onyx, Zenyte";
 
@@ -43,6 +47,20 @@ public interface ClanTenureConfig extends Config
 	)
 	String exceptionsSection = "exceptionsSection";
 
+	@ConfigSection(
+		name = "Panel",
+		description = "What counts as due soon or quiet, and the promotion announcement.",
+		position = 3
+	)
+	String panelSection = "panelSection";
+
+	@ConfigSection(
+		name = "In-game member list",
+		description = "Colours for names in the Clan Settings members list.",
+		position = 4
+	)
+	String highlightSection = "highlightSection";
+
 	@ConfigItem(
 		position = 1,
 		keyName = "eligibleRanks",
@@ -75,7 +93,8 @@ public interface ClanTenureConfig extends Config
 		keyName = "notifyOnPromotion",
 		name = "Notify when someone becomes due",
 		description = "Show a RuneLite notification when a member newly qualifies for a promotion."
-			+ "<br><br>Only fires for members who were not already due on the last refresh, so it will"
+			+ "<br><br>Only fires for members who were not already due last time, including anyone who became"
+			+ " due while RuneLite was closed, so it will"
 			+ " not spam you every time the panel updates. Uses your RuneLite-wide notification"
 			+ " settings (tray popup, sound, etc.) for how it is shown.",
 		section = notificationsSection
@@ -87,7 +106,7 @@ public interface ClanTenureConfig extends Config
 
 	@ConfigItem(
 		position = 4,
-		keyName = "joinDateOverrides",
+		keyName = KEY_JOIN_DATES,
 		name = "Manual join dates",
 		description = "Replace a member's in-game join date, one per line, in the form"
 			+ " <br>Zezima=2015-03-14"
@@ -102,7 +121,7 @@ public interface ClanTenureConfig extends Config
 
 	@ConfigItem(
 		position = 5,
-		keyName = "ignoredMembers",
+		keyName = KEY_IGNORED,
 		name = "Ignored members",
 		description = "Members to leave out of the report entirely, separated by commas or new lines."
 			+ "<br><br>They are not counted and never appear as due a promotion. Useful for alts and"
@@ -112,5 +131,92 @@ public interface ClanTenureConfig extends Config
 	default String ignoredMembers()
 	{
 		return "";
+	}
+
+	@Range(min = 1, max = 365)
+	@ConfigItem(
+		position = 6,
+		keyName = "dueSoonDays",
+		name = "Due soon (days)",
+		description = "How many days ahead the Due soon and Anniversaries views look.",
+		section = panelSection
+	)
+	default int dueSoonDays()
+	{
+		return 14;
+	}
+
+	@Range(min = 1, max = 365)
+	@ConfigItem(
+		position = 7,
+		keyName = "quietDays",
+		name = "Quiet after (days)",
+		description = "List a member under Quiet once you have not seen them online for this many days."
+			+ "<br><br>Only counts what your own client sees while you are logged in.",
+		section = panelSection
+	)
+	default int quietDays()
+	{
+		return 60;
+	}
+
+	@ConfigItem(
+		position = 8,
+		keyName = "announcementTitle",
+		name = "Announcement title",
+		description = "The first line of the message made by Copy announcement. Leave blank for none.",
+		section = panelSection
+	)
+	default String announcementTitle()
+	{
+		return "Rank promotions";
+	}
+
+	@ConfigItem(
+		position = 9,
+		keyName = "highlightMembers",
+		name = "Colour names",
+		description = "Colour names in the in-game Clan Settings members list by promotion status.",
+		section = highlightSection
+	)
+	default boolean highlightMembers()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		position = 10,
+		keyName = "dueColor",
+		name = "Due promotion",
+		description = "Colour for members due a promotion.",
+		section = highlightSection
+	)
+	default Color dueColor()
+	{
+		return new Color(0, 230, 80);
+	}
+
+	@ConfigItem(
+		position = 11,
+		keyName = "dueSoonColor",
+		name = "Due soon",
+		description = "Colour for members due a promotion soon.",
+		section = highlightSection
+	)
+	default Color dueSoonColor()
+	{
+		return new Color(90, 200, 255);
+	}
+
+	@ConfigItem(
+		position = 12,
+		keyName = "overRankedColor",
+		name = "Over-ranked",
+		description = "Colour for members ranked higher than their tenure earns.",
+		section = highlightSection
+	)
+	default Color overRankedColor()
+	{
+		return new Color(255, 90, 90);
 	}
 }

@@ -22,6 +22,8 @@ public class ClanSnapshot
 		NO_JOIN_DATES,
 		/** The eligible-ranks config is empty, so nothing can be compared. */
 		NO_LADDER,
+		/** Not logged in, but showing the roster as it was last saved. */
+		OFFLINE,
 		/** Usable data. */
 		OK
 	}
